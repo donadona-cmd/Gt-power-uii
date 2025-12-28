@@ -1,0 +1,59 @@
+GT-Power-UI/
+├── .github/workflows/build.yml
+├── assets/
+│   └── xposed_init        <-- İçinde "com.gtpowerui.Main" yazmalı
+├── src/
+│   └── Main.java          <-- Kodun burada
+├── AndroidManifest.xml    <-- (YENİ) Uygulama kimliği
+└── README.md
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.gtpowerui">
+    <application android:label="GT Power UI">
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="90Hz & 45W Charge UI Mod" />
+        <meta-data android:name="xposedminversion" android:value="53" />
+    </application>
+</manifest>
+name: Build GT Power UI
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup Java
+      uses: actions/setup-java@v3
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: Download Xposed API
+      run: |
+        curl -L https://repo1.maven.org/maven2/de/robv/android/xposed/api/82/api-82.jar -o xposed-api.jar
+
+    - name: Compile
+      run: |
+        mkdir -p out/classes
+        javac -cp xposed-api.jar -source 8 -target 8 -d out/classes src/Main.java
+
+    - name: DEX
+      run: |
+        # Android Build Tools yüklü gelir
+        $ANDROID_HOME/build-tools/34.0.0/d8 --output out/classes.dex out/classes/*.class
+
+    - name: Package & Sign
+      run: |
+        cd out
+        zip -r GT_Power_UI.apk classes.dex ../assets ../AndroidManifest.xml
+        # Not: Gerçek cihazlar için APK'nın imzalanması gerekir. 
+        # Debug amaçlı bu haliyle yüklenebilir.
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: GT_Power_UI_Package
+        path: out/GT_Power_UI.apk
